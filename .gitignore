@@ -1,0 +1,28 @@
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Environment Variables
+.env
+.env.*
+!.env.example
+
+# Logs and Hierarchy XMLs
+*.log
+*_hierarchy.xml
+*fields.xml
+*.xml
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store

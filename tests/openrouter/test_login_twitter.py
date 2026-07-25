@@ -1,0 +1,101 @@
+import os
+import sys
+
+# 1. Tambahkan root directory ke sys.path agar llm_healer dapat diimport langsung
+# File ini ada di: <root>/tests/openrouter/test_login_twitter.py
+current_dir = os.path.dirname(os.path.abspath(__file__))
+root_dir = os.path.abspath(os.path.join(current_dir, "..", ".."))
+if root_dir not in sys.path:
+    sys.path.insert(0, root_dir)
+
+# 2. Baca .env file dan load ke os.environ jika ada
+env_path = os.path.join(root_dir, ".env")
+if os.path.exists(env_path):
+    with open(env_path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, val = line.split("=", 1)
+                os.environ[key.strip()] = val.strip().strip('"').strip("'")
+
+import logging
+import time
+import uiautomator2 as u2
+
+from llm_healer.open_router import SelfHealAutomator
+
+# Konfigurasi logging agar output langsung ke stdout dengan format yang rapi
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    handlers=[logging.StreamHandler(sys.stdout)]
+)
+
+
+def main() -> None:
+    # 1. Connect ke device
+    device = u2.connect()
+    target_package = "com.twitter.android"
+    
+    print(f"Memulai aplikasi: {target_package}")
+    device.app_start(target_package, stop=True)
+    
+    # Tunggu sebentar agar aplikasi terload
+    time.sleep(5)
+
+    # 2. Buat automator, API key diambil dari env var OPENROUTER_API_KEY
+    automator = SelfHealAutomator(
+        uia2_device=device,
+        target_package=target_package,
+        model_name="google/gemini-2.0-flash",  # Menggunakan model Gemini 2.0 Flash di OpenRouter
+        site_url="https://example.com",
+        app_name="twitter-login-test",
+    )
+
+    # --- Step 1: Klik tombol "Login dengan username" ---
+    # Sengaja menggunakan selector salah untuk memicu self-healing
+    print("\n--- Step 1: Klik Login dengan username ---")
+    ok = automator.smart_click(
+        selector={"resourceId": "com.twitter.android:id/btn_login_with_username_dummy"},
+        task_description="Klik tombol 'Login with username' di bagian bawah layar untuk membuka form login",
+    )
+    print("Step 1 (Klik Login dengan username):", "BERHASIL" if ok else "GAGAL")
+    if not ok:
+        print("Gagal di Step 1, menghentikan script.")
+        return
+
+    # Tunggu halaman login terbuka
+    time.sleep(3)
+
+    # --- Step 2: Isi Username ---
+    # Sengaja menggunakan selector salah untuk memicu self-healing
+    print("\n--- Step 2: Isi Username ---")
+    ok = automator.smart_input(
+        selector={"resourceId": "com.twitter.android:id/et_username_dummy"},
+        text_to_input="tester_antigravity",
+        task_description="Field input teks username / email / phone",
+    )
+    print("Step 2 (Isi Username):", "BERHASIL" if ok else "GAGAL")
+
+    # --- Step 3: Isi Password ---
+    # Sengaja menggunakan selector salah untuk memicu self-healing
+    print("\n--- Step 3: Isi Password ---")
+    ok = automator.smart_input(
+        selector={"resourceId": "com.twitter.android:id/et_password_dummy"},
+        text_to_input="dummyPassword123",
+        task_description="Field input teks password",
+    )
+    print("Step 3 (Isi Password):", "BERHASIL" if ok else "GAGAL")
+
+    # --- Step 4: Klik tombol "Continue" ---
+    # Sengaja menggunakan selector salah untuk memicu self-healing
+    print("\n--- Step 4: Klik tombol Continue ---")
+    ok = automator.smart_click(
+        selector={"resourceId": "com.twitter.android:id/btn_continue_dummy"},
+        task_description="Klik tombol 'Continue' untuk memproses setelah mengisi data username dan password",
+    )
+    print("Step 4 (Klik Continue):", "BERHASIL" if ok else "GAGAL")
+
+
+if __name__ == "__main__":
+    main()

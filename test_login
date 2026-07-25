@@ -1,0 +1,13 @@
+#!/bin/bash
+# Runner script untuk mempermudah menjalankan test login twitter
+
+# Masukkan workspace root ke PYTHONPATH
+export PYTHONPATH=.
+
+# Load environment variable dari .env jika ada
+if [ -f .env ]; then
+  export $(grep -v '^#' .env | xargs)
+fi
+
+# Jalankan test script
+.venv/bin/python tests/openrouter/test_login_twitter.py
