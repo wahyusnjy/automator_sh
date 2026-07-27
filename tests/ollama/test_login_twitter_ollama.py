@@ -54,10 +54,10 @@ def main(username_arg: str, password_arg: str) -> None:
     # Sengaja menggunakan selector salah untuk memicu self-healing
     print("\n--- Step 1: Klik Login dengan username ---")
     try :
-        # username
-        username = device(resourceId="com.twitter.android:/login", className="android.widget.Button")
+        username = device(resourceId="com.twitter.android:/login_dummy", className="android.widget.Button")
         if username.exists(timeout=5):
             username.click()
+            print("Step 1 (Klik Login dengan username): BERHASIL")
         else:
             raise Exception("Elemen username tidak ditemukan di layar!")
     except:
@@ -79,10 +79,10 @@ def main(username_arg: str, password_arg: str) -> None:
     print("\n--- Step 2: Isi Username ---")
 
     try :
-        # username
-        username = device(resourceId="com.twitter.android:id/username", className="android.widget.EditText")
+        username = device(resourceId="com.twitter.android:id/username_dummy", className="android.widget.EditText")
         if username.exists(timeout=5):
             username.set_text(username_arg)
+            print("Step 2 (Isi Username): BERHASIL")
         else:
             raise Exception("Elemen username tidak ditemukan di layar!")
     except:
@@ -99,10 +99,10 @@ def main(username_arg: str, password_arg: str) -> None:
     print("\n--- Step 3: Click Button Continue ---")
 
     try :
-        # continue
-        btn_continue = device(resourceId="com.twitter.android:id/Continue", className="android.widget.Button")
+        btn_continue = device(resourceId="com.twitter.android:id/Continue_dummy", className="android.widget.Button")
         if btn_continue.exists(timeout=5):
             btn_continue.click()
+            print("Step 3 (Click continue): BERHASIL")
         else:
             raise Exception("Elemen continue tidak ditemukan di layar!")
     except:
@@ -119,10 +119,10 @@ def main(username_arg: str, password_arg: str) -> None:
     print("\n--- Step 4: Isi Password ---")
 
     try :
-        # password
-        password = device(className="android.widget.EditText")
+        password = device(className="android.widget.EditText_dummy")
         if password.exists(timeout=5):
             password.set_text(password_arg)
+            print("Step 4 (Isi Password): BERHASIL")
         else:
             raise Exception("Elemen password tidak ditemukan di layar!")
     except:
@@ -137,12 +137,19 @@ def main(username_arg: str, password_arg: str) -> None:
     # --- Step 5: Klik tombol "Continue" ---
     # Sengaja menggunakan selector salah untuk memicu self-healing
     print("\n--- Step 5: Klik tombol Continue ---")
-    ok = automator.smart_click(
-        selector={"resourceId": "com.twitter.android:id/btn_continue_dummy"},
-        task_description="Klik tombol 'Continue' untuk memproses setelah mengisi data username dan password",
-    )
-    time.sleep(3)
-    print("Step 5 (Klik Continue):", "BERHASIL" if ok else "GAGAL")
+    try:
+        btn_continue2 = device(resourceId="com.twitter.android:id/btn_continue_dummy2")
+        if btn_continue2.exists(timeout=5):
+            btn_continue2.click()
+            print("Step 5 (Klik Continue): BERHASIL")
+        else:
+            raise Exception("Elemen continue tidak ditemukan di layar!")
+    except:
+        ok = automator.smart_click(
+            selector={"resourceId": "com.twitter.android:id/btn_continue_dummy"},
+            task_description="Klik tombol 'Continue' untuk memproses setelah mengisi data username dan password",
+        )
+        print("Step 5 (Klik Continue):", "BERHASIL" if ok else "GAGAL")
 
 
 if __name__ == "__main__":
