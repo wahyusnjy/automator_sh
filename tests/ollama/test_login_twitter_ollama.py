@@ -32,7 +32,7 @@ logging.basicConfig(
 )
 
 
-def main() -> None:
+def main(username_arg: str, password_arg: str) -> None:
     # 1. Connect ke device
     device = u2.connect()
     target_package = "com.twitter.android"
@@ -81,13 +81,13 @@ def main() -> None:
         # username
         username = device(resourceId="com.twitter.android:id/username", className="android.widget.EditText")
         if username.exists(timeout=5):
-            username.set_text("irwandiferry")
+            username.set_text(username_arg)
         else:
             raise Exception("Elemen username tidak ditemukan di layar!")
     except:
         ok = automator.smart_input(
             selector={"resourceId": "com.twitter.android:id/username"},
-            text_to_input="ElokkDewi",
+            text_to_input=username_arg,
             task_description="Field editText yang memiliki child TextView dan memiliki text 'username' ",
         )
         print("Step 2 (Isi Username):", "BERHASIL" if ok else "GAGAL")
@@ -121,13 +121,13 @@ def main() -> None:
         # password
         password = device(className="android.widget.EditText")
         if password.exists(timeout=5):
-            password.set_text("password")
+            password.set_text(password_arg)
         else:
             raise Exception("Elemen password tidak ditemukan di layar!")
     except:
         ok = automator.smart_input(
             selector={"className": "android.widget.EditText", "password":"False"},
-            text_to_input="admin.admin",
+            text_to_input=password_arg,
             task_description="Field android.widget.EditText yang punya punya child android.widget.TextView dengan text 'password'",
         )
         print("Step 4 (Isi Password):", "BERHASIL" if ok else "GAGAL")
@@ -145,4 +145,11 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) < 3:
+        print("Error: Harap masukkan username dan password!")
+        print(f"Kamu harus menjalankan dengan format: python3 {sys.argv[0]} <username> <password>")
+        sys.exit(1)
+        
+    username_val = sys.argv[1]
+    password_val = sys.argv[2]
+    main(username_val, password_val)

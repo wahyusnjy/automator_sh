@@ -32,7 +32,7 @@ logging.basicConfig(
 )
 
 
-def main() -> None:
+def main(username_arg: str, password_arg: str) -> None:
     # 1. Connect ke device
     device = u2.connect()
     target_package = "com.twitter.android"
@@ -47,8 +47,8 @@ def main() -> None:
     automator = SelfHealAutomator(
         uia2_device=device,
         target_package=target_package,
-        model_name="xiaomi/mimo-v2.5",  # Menggunakan model Gemini 3.5 Flash di OpenRouter
-        site_url="https://automator.com",
+        model_name="ibm-granite/granite-4.1-8b",  # Menggunakan model Gemini 2.0 Flash di OpenRouter
+        site_url="https://example.com",
         app_name="twitter-login-test",
     )
 
@@ -57,9 +57,9 @@ def main() -> None:
     print("\n--- Step 1: Klik Login dengan username ---")
     try :
         # username
-        username = self.device(resourceId="com.twitter.android:/login",className="android.widget.button")
+        username = device(resourceId="com.twitter.android:/login", className="android.widget.Button")
         if username.exists(timeout=5):
-            username.set_text("irwandiferry")
+            username.click()
         else:
             raise Exception("Elemen username tidak ditemukan di layar!")
     except:
@@ -82,15 +82,15 @@ def main() -> None:
 
     try :
         # username
-        username = self.device(text="username",className="android.widget.EditText")
+        username = device(text="username", className="android.widget.EditText")
         if username.exists(timeout=5):
-            username.set_text("irwandiferry")
+            username.set_text(username_arg)
         else:
             raise Exception("Elemen username tidak ditemukan di layar!")
     except:
         ok = automator.smart_input(
             selector={"className": "android.widget.EditText"},
-            text_to_input="irwandiferry",
+            text_to_input=username_arg,
             task_description="Find Field android.widget.EditText with parameter password is off ",
         )
         print("Step 2 (Isi Username):", "BERHASIL" if ok else "GAGAL")
@@ -102,7 +102,7 @@ def main() -> None:
 
     try :
         # continue
-        btn_continue = self.device(resourceId="com.twitter.android:id/Continue",className="android.widget.Continue")
+        btn_continue = device(resourceId="com.twitter.android:id/Continue", className="android.widget.Button")
         if btn_continue.exists(timeout=5):
             btn_continue.click()
         else:
@@ -122,16 +122,15 @@ def main() -> None:
 
     try :
         # password
-        password = self.device(className="android.widget.EditText")
+        password = device(className="android.widget.EditText")
         if password.exists(timeout=5):
-            password.set_text("password")
+            password.set_text(password_arg)
         else:
             raise Exception("Elemen password tidak ditemukan di layar!")
     except:
-        print("Step 4 ():", "BERHASIL" if ok else "GAGAL")
         ok = automator.smart_input(
             selector={"className": "android.widget.EditText", "password":"True"},
-            text_to_input="password",
+            text_to_input=password_arg,
             task_description="Cari Form EditText yang memiliki kata password ",
         )
         print("Step 4 (Isi Password):", "BERHASIL" if ok else "GAGAL")
@@ -145,8 +144,15 @@ def main() -> None:
         task_description="Klik tombol 'Continue' untuk memproses setelah mengisi data username dan password",
     )
     time.sleep(3)
-    print("Step 4 (Klik Continue):", "BERHASIL" if ok else "GAGAL")
+    print("Step 5 (Klik Continue):", "BERHASIL" if ok else "GAGAL")
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) < 3:
+        print("Error: Harap masukkan username dan password!")
+        print(f"Kamu harus menjalankan dengan format: python3 {sys.argv[0]} <username> <password>")
+        sys.exit(1)
+        
+    username_val = sys.argv[1]
+    password_val = sys.argv[2]
+    main(username_val, password_val)
