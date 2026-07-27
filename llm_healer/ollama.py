@@ -94,6 +94,7 @@ class SelfHealAutomator:
     # ------------------------------------------------------------------
 
     def smart_click(self, selector: Dict[str, str], task_description: str) -> bool:
+        self._check_network_issue()
         logger.info(f"{COLOR_BLUE}[Aksi] Mencoba klik element menggunakan selector asli: {selector}{COLOR_RESET}")
         try:
             element = self._device(**selector)
@@ -104,14 +105,15 @@ class SelfHealAutomator:
             return True
         except Exception as primary_error:
             logger.warning(
-                f"{COLOR_RED}[Gagal] Gagal mengklik element dengan selector asli! (Tidak bisa di-click / Detail: {primary_error}){COLOR_RESET}\n"
-                f"{COLOR_YELLOW}         -> Pemicu: '{task_description}'\n"
+                f"{COLOR_RED}[Gagal] Selector asli gagal (Detail: {primary_error}).\n"
+                f"         -> Pemicu: '{task_description}'\n"
                 f"         -> Memulai Self-Healing via AI...{COLOR_RESET}"
             )
-            result = self._attempt_self_healing(task_description, action="click")
+            result = self._attempt_self_healing(task_description, action="click", original_selector=selector)
             return bool(result)
 
     def smart_read(self, selector: Dict[str, str], task_description: str) -> Optional[str]:
+        self._check_network_issue()
         logger.info(f"{COLOR_BLUE}[Aksi] Mencoba membaca teks element menggunakan selector asli: {selector}{COLOR_RESET}")
         try:
             element = self._device(**selector)
@@ -126,12 +128,13 @@ class SelfHealAutomator:
                 f"{COLOR_YELLOW}         -> Pemicu: '{task_description}'\n"
                 f"         -> Memulai Self-Healing via AI...{COLOR_RESET}"
             )
-            result = self._attempt_self_healing(task_description, action="read")
+            result = self._attempt_self_healing(task_description, action="read", original_selector=selector)
             return result if isinstance(result, str) else None
 
     def smart_input(
         self, selector: Dict[str, str], text_to_input: str, task_description: str
     ) -> bool:
+        self._check_network_issue()
         logger.info(f"{COLOR_BLUE}[Aksi] Mencoba input teks '{text_to_input}' menggunakan selector asli: {selector}{COLOR_RESET}")
         try:
             element = self._device(**selector)
@@ -147,7 +150,7 @@ class SelfHealAutomator:
                 f"         -> Memulai Self-Healing via AI...{COLOR_RESET}"
             )
             result = self._attempt_self_healing(
-                task_description, action="input", text_to_input=text_to_input
+                task_description, action="input", original_selector=selector, text_to_input=text_to_input
             )
             return bool(result)
 
@@ -158,10 +161,21 @@ class SelfHealAutomator:
     # Internal: alur self-healing generik
     # ------------------------------------------------------------------
 
+    def _check_network_issue(self) -> None:
+        """
+        Memeriksa apakah terdapat popup peringatan kuota/jaringan seperti
+        'You may be out of mobile data' di layar. Jika ditemukan, batalkan proses.
+        """
+        if self._device(textContains="You may be out of mobile data").exists(timeout=0.5):
+            msg = "Device tidak memiliki jaringan yang mumpuni"
+            logger.error(f"{COLOR_RED}[Koneksi] {msg} (Terdeteksi popup: 'You may be out of mobile data'){COLOR_RESET}")
+            raise ConnectionError(msg)
+
     def _attempt_self_healing(
         self,
         task_description: str,
         action: ActionType,
+        original_selector: Dict[str, str],
         text_to_input: Optional[str] = None,
     ) -> Any:
         current_package = self._device.info.get("currentPackageName", "unknown")
@@ -173,8 +187,8 @@ class SelfHealAutomator:
         logger.info(f"{COLOR_MAGENTA}[AI Healer] Membersihkan XML layout untuk menghemat token...{COLOR_RESET}")
         cleaned_xml = self._clean_xml_hierarchy(raw_xml)
 
-        logger.info(f"{COLOR_MAGENTA}[AI Healer] Mengirim XML layout ke AI ({self._model_name}) untuk mencari selector baru...{COLOR_RESET}")
-        ai_raw_response = self._fetch_ai_selector(task_description, cleaned_xml)
+        logger.info(f"{COLOR_MAGENTA}[AI Healer] Mengirim XML layout dan selector asli ke AI ({self._model_name}) untuk mencari selector baru...{COLOR_RESET}")
+        ai_raw_response = self._fetch_ai_selector(task_description, original_selector, action, cleaned_xml)
         logger.info(f"{COLOR_MAGENTA}[AI Healer] Respons mentah dari AI: {ai_raw_response}{COLOR_RESET}")
 
         logger.info(f"{COLOR_MAGENTA}[AI Healer] Menerjemahkan respons AI ke format selector uiautomator2...{COLOR_RESET}")
@@ -194,12 +208,21 @@ class SelfHealAutomator:
         logger.info(f"{COLOR_MAGENTA}[AI Healer] Mengevaluasi {len(uia2_queries)} alternatif query dari AI secara berurutan...{COLOR_RESET}")
         for query in uia2_queries:
             logger.info(f"{COLOR_MAGENTA}[AI Healer] Mencoba alternatif query: {query}{COLOR_RESET}")
-            el = self._device(**query)
-            if el.exists(timeout=1.5):
-                element = el
-                successful_query = query
-                logger.info(f"{COLOR_GREEN}[AI Healer] [Ketemu!] Element berhasil dicocokkan dengan query: {query}{COLOR_RESET}")
-                break
+            if "xpath" in query:
+                xpath_expr = query["xpath"]
+                el = self._device.xpath(xpath_expr)
+                if el.exists:
+                    element = el
+                    successful_query = query
+                    logger.info(f"{COLOR_GREEN}[AI Healer] [Ketemu!] Element berhasil dicocokkan dengan XPath: {xpath_expr}{COLOR_RESET}")
+                    break
+            else:
+                el = self._device(**query)
+                if el.exists(timeout=1.5):
+                    element = el
+                    successful_query = query
+                    logger.info(f"{COLOR_GREEN}[AI Healer] [Ketemu!] Element berhasil dicocokkan dengan query: {query}{COLOR_RESET}")
+                    break
 
         if element is None:
             logger.error(
@@ -231,37 +254,59 @@ class SelfHealAutomator:
     def _clean_xml_hierarchy(self, raw_xml: str) -> str:
         try:
             root = ET.fromstring(raw_xml)
-            relevant_nodes: list[str] = []
-
-            for node in root.iter():
-                if node.get("package") != self._target_package:
-                    continue
-
-                essential_attrs = {
-                    "resource-id": node.get("resource-id", ""),
-                    "text": node.get("text", ""),
-                    "class": node.get("class", ""),
-                    "content-desc": node.get("content-desc", ""),
-                }
-
-                if any(essential_attrs.values()):
-                    node_repr = (
-                        f"<{essential_attrs['class']} "
-                        f"id='{essential_attrs['resource-id']}' "
-                        f"text='{essential_attrs['text']}' "
-                        f"desc='{essential_attrs['content-desc']}' />"
-                    )
-                    relevant_nodes.append(node_repr)
-
-            cleaned = "\n".join(relevant_nodes)
-            return cleaned[:4000] if cleaned else raw_xml[:2000]
-
+            cleaned = self._clean_xml_node(root, level=0)
+            return (cleaned or "")[:4000] if cleaned else raw_xml[:2000]
         except ET.ParseError as parse_error:
             logger.warning(f"Gagal parse XML: {parse_error}. Menggunakan raw XML (truncated).")
             return raw_xml[:2000]
 
-    def _fetch_ai_selector(self, error_context: str, xml_segment: str) -> str:
+    def _clean_xml_node(self, node: ET.Element, level: int = 0) -> Optional[str]:
+        node_package = node.get("package", "")
+        # Jika node ini milik package eksternal, abaikan
+        if node_package and node_package != self._target_package:
+            return None
+
+        essential_attrs = {
+            "resource-id": node.get("resource-id", ""),
+            "text": node.get("text", ""),
+            "class": node.get("class", ""),
+            "content-desc": node.get("content-desc", ""),
+        }
+
+        class_name = essential_attrs["class"] or "node"
+        
+        attr_parts = []
+        if essential_attrs["resource-id"]:
+            attr_parts.append(f"id='{essential_attrs['resource-id']}'")
+        if essential_attrs["text"]:
+            attr_parts.append(f"text='{essential_attrs['text']}'")
+        if essential_attrs["content-desc"]:
+            attr_parts.append(f"desc='{essential_attrs['content-desc']}'")
+
+        child_strings = []
+        for child in node:
+            child_str = self._clean_xml_node(child, level + 1)
+            if child_str:
+                child_strings.append(child_str)
+
+        # Jika node ini tidak memiliki atribut esensial dan tidak memiliki child bernilai, skip
+        if not attr_parts and not child_strings:
+            return None
+
+        attrs_str = " " + " ".join(attr_parts) if attr_parts else ""
+        indent = "  " * level
+
+        if child_strings:
+            children_joined = "\n".join(child_strings)
+            return f"{indent}<{class_name}{attrs_str}>\n{children_joined}\n{indent}</{class_name}>"
+        else:
+            return f"{indent}<{class_name}{attrs_str} />"
+
+
+    def _fetch_ai_selector(self, error_context: str, original_selector: Dict[str, str], action: str, xml_segment: str) -> str:
         prompt = f"""Find the correct Android UI element to fix: {error_context}.
+ACTION REQUESTED: {action}
+ORIGINAL FAILED SELECTOR: {original_selector}
 XML SEGMENT: {xml_segment}
 
 Respond ONLY with a JSON object using these specific keys:
@@ -269,9 +314,17 @@ Respond ONLY with a JSON object using these specific keys:
 - "text": (The exact text on the element)
 - "className": (The full android class name)
 - "description": (The content-desc if available)
+- "xpath": (An optional XPath selector if the target element needs to be found using hierarchical relationships, e.g., based on parent/child text or IDs. Otherwise, return an empty string "")
 
-STRICT RULE: Do not use colons in values unless it's part of the resourceId.
-Example: {{"resourceId": "com.twitter.android:id/eula_accept", "text": "AGREE AND CONTINUE", "className": "android.widget.Button"}}"""
+STRICT RULES:
+1. Every attribute value MUST be extracted EXACTLY as it appears in the XML SEGMENT.
+2. DO NOT hallucinate, guess, or create any attribute values that are not explicitly present in the XML SEGMENT.
+3. If an attribute is not present for the selected element in the XML, set its value to an empty string "".
+4. Do not use colons in values unless it's part of the resourceId.
+5. If the ACTION REQUESTED is 'input', the selected element MUST be an editable text input field (such as `android.widget.EditText` or components that accept text typing). DO NOT select a static label (like `android.widget.TextView`) for input actions.
+6. The "xpath" field should be used to construct robust, hierarchical paths if the element cannot be easily targeted by a single flat attribute. For example, if you need an EditText that has a sibling or parent containing a specific text, construct an XPath like: `//android.widget.EditText[..//*[@text='Password']]` or `//android.widget.EditText[.//android.widget.TextView[@text='Password']]`.
+
+Example: {{"resourceId": "com.twitter.android:id/eula_accept", "text": "AGREE AND CONTINUE", "className": "android.widget.Button", "xpath": "//android.widget.Button[@text='AGREE AND CONTINUE']"}}"""
 
         headers = {
             "Content-Type": "application/json",
@@ -327,36 +380,55 @@ Example: {{"resourceId": "com.twitter.android:id/eula_accept", "text": "AGREE AN
         Membangun daftar query uiautomator2 dari saran AI sebagai fallback.
         """
         queries = []
+        xpath_str = str(ai_response.get("xpath", "")).strip()
         resource_id = str(ai_response.get("resourceId", "")).strip()
         text = str(ai_response.get("text", "")).strip()
         desc = str(ai_response.get("description", "")).strip()
         class_name = str(ai_response.get("className", "")).strip()
 
-        # 1. Coba resourceId saja (jika ada)
+        # 0. Coba XPath terlebih dahulu jika disarankan oleh AI (sangat spesifik & memahami hierarki)
+        if xpath_str:
+            queries.append({"xpath": xpath_str})
+
+        # 1. Coba gabungan semua parameter (resourceId + text + description + className) untuk pencarian paling spesifik
+        full_query = {}
+        if resource_id:
+            full_query["resourceId"] = resource_id
+        if text:
+            full_query["text"] = text
+        if desc:
+            full_query["description"] = desc
+        if class_name:
+            full_query["className"] = class_name
+        
+        if full_query:
+            queries.append(full_query)
+
+        # 2. Coba resourceId saja (jika ada)
         if resource_id:
             queries.append({"resourceId": resource_id})
 
-        # 2. Coba text exact (jika ada)
+        # 3. Coba text exact (jika ada)
         if text:
             queries.append({"text": text})
 
-        # 3. Coba description/content-desc exact (jika ada)
+        # 4. Coba description/content-desc exact (jika ada)
         if desc:
             queries.append({"description": desc})
 
-        # 4. Coba textContains (jika ada)
+        # 5. Coba textContains (jika ada)
         if text:
             queries.append({"textContains": text})
 
-        # 5. Coba descriptionContains (jika ada)
+        # 6. Coba descriptionContains (jika ada)
         if desc:
             queries.append({"descriptionContains": desc})
 
-        # 6. Coba gabungan resourceId + text (jika keduanya ada)
+        # 7. Coba gabungan resourceId + text (jika keduanya ada)
         if resource_id and text:
             queries.append({"resourceId": resource_id, "text": text})
 
-        # 7. Coba className sebagai upaya terakhir jika ada
+        # 8. Coba className sebagai upaya terakhir jika ada
         if class_name:
             queries.append({"className": class_name})
 

@@ -47,53 +47,104 @@ def main() -> None:
     automator = SelfHealAutomator(
         uia2_device=device,
         target_package=target_package,
-        model_name="google/gemini-2.0-flash",  # Menggunakan model Gemini 2.0 Flash di OpenRouter
-        site_url="https://example.com",
+        model_name="xiaomi/mimo-v2.5",  # Menggunakan model Gemini 3.5 Flash di OpenRouter
+        site_url="https://automator.com",
         app_name="twitter-login-test",
     )
 
     # --- Step 1: Klik tombol "Login dengan username" ---
     # Sengaja menggunakan selector salah untuk memicu self-healing
     print("\n--- Step 1: Klik Login dengan username ---")
-    ok = automator.smart_click(
-        selector={"resourceId": "com.twitter.android:id/btn_login_with_username_dummy"},
-        task_description="Klik tombol 'Login with username' di bagian bawah layar untuk membuka form login",
-    )
-    print("Step 1 (Klik Login dengan username):", "BERHASIL" if ok else "GAGAL")
-    if not ok:
-        print("Gagal di Step 1, menghentikan script.")
-        return
+    try :
+        # username
+        username = self.device(resourceId="com.twitter.android:/login",className="android.widget.button")
+        if username.exists(timeout=5):
+            username.set_text("irwandiferry")
+        else:
+            raise Exception("Elemen username tidak ditemukan di layar!")
+    except:
+        ok = automator.smart_click(
+            selector={"resourceId": "com.twitter.android:id/login"},
+            task_description="Cari tombol login with username di bagian bawah layar untuk membuka form login",
+        )
+        print("Step 1 (Klik Login dengan username):", "BERHASIL" if ok else "GAGAL")
+        if not ok:
+            print("Gagal di Step 1, menghentikan script.")
+            return
+    
 
     # Tunggu halaman login terbuka
-    time.sleep(3)
+    time.sleep(5)
 
     # --- Step 2: Isi Username ---
     # Sengaja menggunakan selector salah untuk memicu self-healing
     print("\n--- Step 2: Isi Username ---")
-    ok = automator.smart_input(
-        selector={"resourceId": "com.twitter.android:id/et_username_dummy"},
-        text_to_input="tester_antigravity",
-        task_description="Field input teks username / email / phone",
-    )
-    print("Step 2 (Isi Username):", "BERHASIL" if ok else "GAGAL")
 
-    # --- Step 3: Isi Password ---
-    # Sengaja menggunakan selector salah untuk memicu self-healing
-    print("\n--- Step 3: Isi Password ---")
-    ok = automator.smart_input(
-        selector={"resourceId": "com.twitter.android:id/et_password_dummy"},
-        text_to_input="dummyPassword123",
-        task_description="Field input teks password",
-    )
-    print("Step 3 (Isi Password):", "BERHASIL" if ok else "GAGAL")
+    try :
+        # username
+        username = self.device(text="username",className="android.widget.EditText")
+        if username.exists(timeout=5):
+            username.set_text("irwandiferry")
+        else:
+            raise Exception("Elemen username tidak ditemukan di layar!")
+    except:
+        ok = automator.smart_input(
+            selector={"className": "android.widget.EditText"},
+            text_to_input="irwandiferry",
+            task_description="Find Field android.widget.EditText with parameter password is off ",
+        )
+        print("Step 2 (Isi Username):", "BERHASIL" if ok else "GAGAL")
+    
 
-    # --- Step 4: Klik tombol "Continue" ---
+     # --- Step 3: Button Continue ---
     # Sengaja menggunakan selector salah untuk memicu self-healing
-    print("\n--- Step 4: Klik tombol Continue ---")
+    print("\n--- Step 3: Click Button Continue ---")
+
+    try :
+        # continue
+        btn_continue = self.device(resourceId="com.twitter.android:id/Continue",className="android.widget.Continue")
+        if btn_continue.exists(timeout=5):
+            btn_continue.click()
+        else:
+            raise Exception("Elemen continue tidak ditemukan di layar!")
+    except:
+        ok = automator.smart_click(
+            selector={"resourceId": "com.twitter.android:id/btn_continue"},
+            task_description="Click button continue",
+        )
+        print("Step 3 (Click continue):", "BERHASIL" if ok else "GAGAL")
+
+    time.sleep(3)
+
+    # --- Step 4: Isi Password ---
+    # Sengaja menggunakan selector salah untuk memicu self-healing
+    print("\n--- Step 4: Isi Password ---")
+
+    try :
+        # password
+        password = self.device(className="android.widget.EditText")
+        if password.exists(timeout=5):
+            password.set_text("password")
+        else:
+            raise Exception("Elemen password tidak ditemukan di layar!")
+    except:
+        print("Step 4 ():", "BERHASIL" if ok else "GAGAL")
+        ok = automator.smart_input(
+            selector={"className": "android.widget.EditText", "password":"True"},
+            text_to_input="password",
+            task_description="Cari Form EditText yang memiliki kata password ",
+        )
+        print("Step 4 (Isi Password):", "BERHASIL" if ok else "GAGAL")
+
+
+    # --- Step 5: Klik tombol "Continue" ---
+    # Sengaja menggunakan selector salah untuk memicu self-healing
+    print("\n--- Step 5: Klik tombol Continue ---")
     ok = automator.smart_click(
         selector={"resourceId": "com.twitter.android:id/btn_continue_dummy"},
         task_description="Klik tombol 'Continue' untuk memproses setelah mengisi data username dan password",
     )
+    time.sleep(3)
     print("Step 4 (Klik Continue):", "BERHASIL" if ok else "GAGAL")
 
 
