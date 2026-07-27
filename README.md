@@ -70,17 +70,17 @@ DEFAULT_MODEL_NAME="granite4.1:3b"
 
 ## Cara Menjalankan Pengujian
 
-Kedua test script **wajib** menerima argumen parameter `<username>` dan `<password>` secara berurutan ketika dijalankan.
+Kedua test script **wajib** menerima argumen bernama `--username` dan `--password` ketika dijalankan.
 
 ### Opsi A: Menggunakan OpenRouter (Gemini / Granite Cloud)
 Pastikan berkas `.env` Anda sudah berisi `OPENROUTER_API_KEY`.
 Jalankan pengujian menggunakan format:
 ```bash
-.venv/bin/python tests/openrouter/test_login_twitter.py <username> <password>
+.venv/bin/python tests/openrouter/test_login_twitter.py --username="<username>" --password="<password>"
 ```
 *Contoh:*
 ```bash
-.venv/bin/python tests/openrouter/test_login_twitter.py irwandiferry password123
+.venv/bin/python tests/openrouter/test_login_twitter.py --username="irwandiferry" --password="password123"
 ```
 
 ### Opsi B: Menggunakan Ollama Lokal (Granite Local)
@@ -91,11 +91,11 @@ Jalankan pengujian menggunakan format:
    ```
 3. Jalankan pengujian menggunakan format:
    ```bash
-   .venv/bin/python tests/ollama/test_login_twitter_ollama.py <username> <password>
+   .venv/bin/python tests/ollama/test_login_twitter_ollama.py --username="<username>" --password="<password>"
    ```
 *Contoh:*
 ```bash
-.venv/bin/python tests/ollama/test_login_twitter_ollama.py irwandiferry password123
+.venv/bin/python tests/ollama/test_login_twitter_ollama.py --username="irwandiferry" --password="password123"
 ```
 
 ---

@@ -18,6 +18,7 @@ if os.path.exists(env_path):
                 key, val = line.split("=", 1)
                 os.environ[key.strip()] = val.strip().strip('"').strip("'")
 
+import argparse
 import logging
 import time
 import uiautomator2 as u2
@@ -148,11 +149,9 @@ def main(username_arg: str, password_arg: str) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3:
-        print("Error: Harap masukkan username dan password!")
-        print(f"Kamu harus menjalankan dengan format: python3 {sys.argv[0]} <username> <password>")
-        sys.exit(1)
+    parser = argparse.ArgumentParser(description="Test Login Twitter with Self-Healing")
+    parser.add_argument("--username", required=True, help="Username to login")
+    parser.add_argument("--password", required=True, help="Password to login")
+    args = parser.parse_args()
         
-    username_val = sys.argv[1]
-    password_val = sys.argv[2]
-    main(username_val, password_val)
+    main(args.username, args.password)
